@@ -1,0 +1,32 @@
+name: Build Cardputer firmware
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO and esptool
+        run: pip install platformio esptool
+      - name: Build
+        run: pio run
+      - name: Merge into one flashable image
+        run: |
+          B=.pio/build/cardputer
+          python -m esptool --chip esp32s3 merge_bin -o cardputer-alerts-full.bin \
+            --flash_mode dio --flash_size 8MB \
+            0x0 $B/bootloader.bin \
+            0x8000 $B/partitions.bin \
+            0xe000 $HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+            0x10000 $B/firmware.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cardputer-firmware
+          path: |
+            cardputer-alerts-full.bin
+            .pio/build/cardputer/firmware.bin
